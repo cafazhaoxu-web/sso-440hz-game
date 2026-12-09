@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>440Hz 运营博弈 — 受众培育机制博弈游戏 v2</title>
+  <style>
+    :root {
+      --bg-dark: #0b0c10;
+      --card-bg: #151824;
+      --accent-gold: #d4af37;
+      --accent-glow: rgba(212, 175, 55, 0.25);
+      --text-main: #f0f0f5;
+      --text-muted: #8a8d9e;
+      --red: #ff4d4d;
+      --blue: #3399ff;
+      --yellow: #ffcc00;
+      --green: #2ec4b6;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", sans-serif; user-select: none; }
+    body { background-color: var(--bg-dark); color: var(--text-main); display: flex; flex-direction: column; min-height: 100vh; overflow-x: hidden; }
+
+    /* Lobby Screen */
+    #lobby-screen { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100vh; padding: 20px; text-align: center; }
+    .lobby-box { background: var(--card-bg); border: 1px solid rgba(212, 175, 55, 0.3); border-radius: 16px; padding: 30px 24px; max-width: 480px; width: 100%; box-shadow: 0 10px 30px rgba(0,0,0,0.8); }
+    .lobby-title { font-size: 26px; font-weight: 700; color: var(--accent-gold); margin-bottom: 8px; letter-spacing: 1px; }
+    .lobby-sub { font-size: 13px; color: var(--text-muted); margin-bottom: 24px; line-height: 1.4; }
+
+    .mode-select { display: flex; gap: 10px; margin-bottom: 20px; }
+    .mode-btn { flex: 1; padding: 12px; background: #0a0b0e; border: 1px solid #222533; border-radius: 8px; color: #8a8d9e; font-size: 13px; cursor: pointer; transition: all 0.2s; }
+    .mode-btn.active { border-color: var(--accent-gold); color: var(--accent-gold); background: rgba(212,175,55,0.1); font-weight: bold; }
+
+    .input-group { margin-bottom: 16px; text-align: left; }
+    .input-group label { display: block; font-size: 12px; color: var(--text-muted); margin-bottom: 6px; }
+    .input-group select, .input-group input { width: 100%; padding: 12px 14px; background: #0a0b0e; border: 1px solid #2a2d3d; border-radius: 8px; color: #fff; font-size: 14px; outline: none; }
+
+    .btn { display: inline-block; width: 100%; padding: 14px; background: linear-gradient(135deg, #d4af37, #aa820a); color: #000; font-weight: 700; border: none; border-radius: 8px; font-size: 16px; cursor: pointer; transition: all 0.2s; margin-top: 10px; }
+    .btn:active { transform: scale(0.98); }
+    .btn-secondary { background: #222535; color: #fff; margin-top: 8px; }
+
+    /* Game Screen */
+    #game-screen { display: none; flex-direction: column; height: 100vh; max-width: 640px; margin: 0 auto; width: 100%; }
+    
+    header { background: #12141d; border-bottom: 1px solid rgba(212,175,55,0.2); padding: 10px 16px; display: flex; justify-content: space-between; align-items: center; }
+    .header-title { font-size: 15px; font-weight: 700; color: var(--accent-gold); }
+    .round-tag { background: rgba(212,175,55,0.15); border: 1px solid var(--accent-gold); padding: 4px 10px; border-radius: 12px; font-size: 12px; color: var(--accent-gold); font-weight: 600; }
+
+    .header-actions { display: flex; gap: 8px; }
+    .icon-btn { background: #1e2233; border: 1px solid #333852; color: #e0e0e0; padding: 6px 12px; border-radius: 6px; font-size: 12px; cursor: pointer; display: flex; align-items: center; gap: 4px; transition: all 0.2s; }
+    .icon-btn:hover { border-color: var(--accent-gold); color: var(--accent-gold); }
+    .icon-btn.danger { background: rgba(255,77,77,0.15); border-color: rgba(255,77,77,0.4); color: #ff6b6b; }
+    .icon-btn.danger:hover { background: rgba(255,77,77,0.3); }
+
+    /* Players Status Bar */
+    .status-bar { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px; padding: 10px 16px; background: #0a0b0e; border-bottom: 1px solid #1a1c29; }
+    .p-card { background: var(--card-bg); border-radius: 8px; padding: 8px; border: 1px solid #222535; font-size: 11px; text-align: center; }
+    .p-card.active { border-color: var(--accent-gold); box-shadow: 0 0 10px var(--accent-glow); }
+    .p-name { font-weight: 700; margin-bottom: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .p-stats { display: flex; justify-content: space-around; color: var(--text-muted); font-size: 10px; }
+    .p-stats span strong { color: #fff; }
+
+    /* Board Container */
+    .board-container { position: relative; width: 100%; aspect-ratio: 1; padding: 10px; display: flex; align-items: center; justify-content: center; }
+    svg#board-svg { width: 100%; height: 100%; background: #090a0d; border-radius: 16px; border: 1px solid #1f2233; box-shadow: inset 0 0 30px rgba(0,0,0,0.9); }
+
+    /* Log Bar */
+    .log-box { background: #08090c; border-top: 1px solid #1f2233; border-bottom: 1px solid #1f2233; height: 50px; overflow-y: auto; padding: 6px 16px; font-size: 11px; color: #a0a3b5; }
+    .log-entry { margin-bottom: 3px; line-height: 1.3; }
+
+    /* Cards Area */
+    .cards-area { flex: 1; display: flex; flex-direction: column; padding: 10px 16px; background: #0e1017; overflow-y: auto; }
+    .area-title { font-size: 12px; color: var(--text-muted); margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center; }
+    .cards-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    
+    .card-item { background: var(--card-bg); border: 1px solid #282c3f; border-radius: 8px; padding: 10px; cursor: pointer; transition: transform 0.15s, border-color 0.15s; display: flex; flex-direction: column; justify-content: space-between; }
+    .card-item:hover { border-color: var(--accent-gold); transform: translateY(-2px); }
+    .card-item.disabled { opacity: 0.4; cursor: not-allowed; pointer-events: none; }
+    .card-head { font-size: 12px; font-weight: 700; color: var(--accent-gold); margin-bottom: 4px; }
+    .card-cost { font-size: 10px; color: #ff6b6b; margin-bottom: 4px; }
+    .card-effect { font-size: 10px; color: var(--text-main); line-height: 1.3; }
+
+    /* Modal */
+    .modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.85); backdrop-filter: blur(5px); align-items: center; justify-content: center; z-index: 99; padding: 20px; }
+    .modal-box { background: var(--card-bg); border: 1px solid var(--accent-gold); border-radius: 16px; width: 100%; max-width: 420px; padding: 24px; text-align: center; box-shadow: 0 10px 40px rgba(0,0,0,0.9); }
+    .modal-title { font-size: 22px; font-weight: 700; color: var(--accent-gold); margin-bottom: 12px; }
+    .modal-content { font-size: 13px; color: #d0d3e0; margin-bottom: 20px; text-align: left; line-height: 1.5; }
+    .modal-actions { display: flex; gap: 10px; }
+  </style>
+</head>
+<body>
+
+  <!-- LOBBY SCREEN -->
+  <div id="lobby-screen">
+    <div class="lobby-box">
+      <div class="lobby-title">440Hz 运营博弈 v2</div>
+      <div class="lobby-sub">苏州交响乐团受众培育机制 · 桌面博弈小程序</div>
+      
+      <div class="mode-select">
+        <div class="mode-btn active" id="mode-local">同屏多玩家</div>
+        <div class="mode-btn" id="mode-broadcast">多标签页联机</div>
+      </div>
+
+      <div class="input-group">
+        <label>选择对战人数</label>
+        <select id="player-count">
+          <option value="2">2 人对战 (🔴红色 vs 🔵蓝色)</option>
+          <option value="3">3 人对战 (🔴红色 vs 🔵蓝色 vs 🟡黄色)</option>
+          <option value="4" selected>4 人满员对战 (🔴红 vs 🔵蓝 vs 🟡黄 vs 🟢绿)</option>
+        </select>
+      </div>
+
+      <div class="input-group" id="room-group" style="display: none;">
+        <label>房间代号 (广播频道)</label>
+        <input type="text" id="room-code" value="440HZ">
+      </div>
+
+      <button class="btn" id="start-game-btn">🚀 开启 440Hz 博弈局</button>
+    </div>
+  </div>
+
+  <!-- GAME SCREEN -->
+  <div id="game-screen">
+    <header>
+      <div style="display: flex; align-items: center; gap: 10px;">
+        <div class="header-title">440Hz 运营博弈</div>
+        <div class="round-tag" id="round-tag">第 1 / 8 季度</div>
+      </div>
+      <div class="header-actions">
+        <button class="icon-btn" id="restart-btn" title="重新开始游戏">🔄 重新开始</button>
+        <button class="icon-btn danger" id="exit-btn" title="退出至主大厅">🚪 退出游戏</button>
+      </div>
+    </header>
+
+    <!-- Players Status Bar -->
+    <div class="status-bar" id="players-status"></div>
+
+    <!-- SVG Board -->
+    <div class="board-container">
+      <svg id="board-svg" viewBox="0 0 400 400">
+        <!-- Circles -->
+        <circle cx="200" cy="200" r="170" fill="none" stroke="#222738" stroke-width="2" stroke-dasharray="4 4"/>
+        <text x="200" y="42" fill="#555d78" font-size="10" text-anchor="middle">外环：社交打卡区</text>
+
+        <circle cx="200" cy="200" r="115" fill="none" stroke="#2e354f" stroke-width="2"/>
+        <text x="200" y="96" fill="#7582a8" font-size="10" text-anchor="middle">中环：440Hz 声学缓冲区</text>
+
+        <circle cx="200" cy="200" r="60" fill="none" stroke="#d4af37" stroke-width="2" stroke-opacity="0.6"/>
+        <text x="200" y="152" fill="#d4af37" font-size="10" text-anchor="middle" font-weight="bold">内环：34.6% 独听惯习</text>
+
+        <!-- Center Stage -->
+        <circle cx="200" cy="200" r="16" fill="#d4af37" fill-opacity="0.2" stroke="#d4af37" stroke-width="1.5"/>
+        <text x="200" y="204" fill="#fff" font-size="9" text-anchor="middle" font-weight="bold">440Hz</text>
+
+        <!-- Dynamic Pieces Group -->
+        <g id="pieces-group"></g>
+      </svg>
+    </div>
+
+    <!-- Live Log -->
+    <div class="log-box" id="log-box"></div>
+
+    <!-- Cards Area -->
+    <div class="cards-area">
+      <div class="area-title">
+        <span>手牌战术决策</span>
+        <span id="turn-indicator" style="color: var(--accent-gold); font-weight: bold;">玩家 1 的出牌回合</span>
+      </div>
+      <div class="cards-grid" id="cards-grid"></div>
+    </div>
+  </div>
+
+  <!-- Exit Confirm Modal -->
+  <div class="modal" id="exit-modal">
+    <div class="modal-box">
+      <div class="modal-title">退出游戏确认</div>
+      <div class="modal-content">
+        确定要退出当前 440Hz 运营博弈局并返回大厅吗？当前局内得分与数据将被清除。
+      </div>
+      <div class="modal-actions">
+        <button class="btn btn-secondary" onclick="closeExitModal()">继续游戏</button>
+        <button class="btn" style="background: #ff4d4d; color: #fff;" onclick="confirmExitToLobby()">确定退出</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- End Game Modal -->
+  <div class="modal" id="modal">
+    <div class="modal-box">
+      <div class="modal-title" id="modal-title">终局结算</div>
+      <div class="modal-content" id="modal-content"></div>
+      <div class="modal-actions">
+        <button class="btn btn-secondary" onclick="restartCurrentGame()">🔄 重新开局</button>
+        <button class="btn" onclick="confirmExitToLobby()">🚪 返回主大厅</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const COLORS = {
+      red: { name: "红色阵营", hex: "#ff4d4d" },
+      blue: { name: "蓝色阵营", hex: "#3399ff" },
+      yellow: { name: "黄色阵营", hex: "#ffcc00" },
+      green: { name: "绿色阵营", hex: "#2ec4b6" }
+    };
+
+    const cardsData = [
+      { id: "card_1", name: "买一送一打折促销", cost: "0资金", effect: "资金+120, 外环+2打卡棋子, Aura金币-1 (实用功能负中介 β=-0.1662)" },
+      { id: "card_2", name: "34.6% 独听者专属通道", cost: "50资金", effect: "资金-50, 推进2棋子到最内环, Aura金币+1 (独听免除社交抑制)" },
+      { id: "card_3", name: "29.9元普及讲座", cost: "30资金", effect: "资金-30, 外环+3打卡棋子 (降低选曲感知风险)" },
+      { id: "card_4", name: "德奥古典主乐季", cost: "100资金", effect: "资金-100, 推进1棋子到内环, Aura金币+2 (核心服务 β=0.4370)" },
+      { id: "card_5", name: "微信私域社群爆破", cost: "40资金", effect: "资金-40, 推进1棋子到中/内环 (社会价值 β=0.1060)" },
+      { id: "card_6", name: "江南交响与姑苏委约", cost: "60资金", effect: "资金+80, 外环+1棋子, Aura金币+1 (响应交响治理术)" }
+    ];
+
+    let gameState = null;
+    let selectedMode = 'local';
+
+    // Mode Toggle
+    document.getElementById('mode-local').onclick = () => {
+      selectedMode = 'local';
+      document.getElementById('mode-local').classList.add('active');
+      document.getElementById('mode-broadcast').classList.remove('active');
+      document.getElementById('room-group').style.display = 'none';
+    };
+    document.getElementById('mode-broadcast').onclick = () => {
+      selectedMode = 'broadcast';
+      document.getElementById('mode-broadcast').classList.add('active');
+      document.getElementById('mode-local').classList.remove('active');
+      document.getElementById('room-group').style.display = 'block';
+    };
+
+    // Header buttons
+    document.getElementById('exit-btn').onclick = () => {
+      document.getElementById('exit-modal').style.display = 'flex';
+    };
+    document.getElementById('restart-btn').onclick = () => {
+      if (confirm("确定要重新开始当前对战局吗？")) {
+        restartCurrentGame();
+      }
+    };
+
+    function closeExitModal() {
+      document.getElementById('exit-modal').style.display = 'none';
+    }
+
+    function confirmExitToLobby() {
+      closeExitModal();
+      document.getElementById('modal').style.display = 'none';
+      document.getElementById('game-screen').style.display = 'none';
+      document.getElementById('lobby-screen').style.display = 'flex';
+    }
+
+    function restartCurrentGame() {
+      document.getElementById('modal').style.display = 'none';
+      const count = parseInt(document.getElementById('player-count').value);
+      initGame(count);
+    }
+
+    document.getElementById('start-game-btn').onclick = () => {
+      const count = parseInt(document.getElementById('player-count').value);
+      initGame(count);
+      document.getElementById('lobby-screen').style.display = 'none';
+      document.getElementById('game-screen').style.display = 'flex';
+    };
+
+    function initGame(playerCount) {
+      const colorKeys = ["red", "blue", "yellow", "green"].slice(0, playerCount);
+      const players = {};
+      colorKeys.forEach((c, idx) => {
+        players[c] = {
+          name: `玩家 ${idx + 1} (${COLORS[c].name})`,
+          budget: 100,
+          aura: 3,
+          pieces: { outer: 2, middle: 0, inner: 0 }
+        };
+      });
+
+      gameState = {
+        round: 1,
+        max_rounds: 8,
+        player_colors: colorKeys,
+        current_turn_idx: 0,
+        players: players,
+        logs: ["🚀 440Hz 运营博弈开局！每个季度获得 +70 政府基础财政补贴托底。"]
+      };
+
+      render();
+    }
+
+    function playCard(cardId) {
+      if (!gameState) return;
+      const curColor = gameState.player_colors[gameState.current_turn_idx];
+      const player = gameState.players[curColor];
+      const card = cardsData.find(c => c.id === cardId);
+
+      if (cardId === "card_1") {
+        player.budget += 120;
+        player.pieces.outer += 2;
+        player.aura = Math.max(0, player.aura - 1);
+        gameState.logs.unshift(`${player.name} 打出《${card.name}》: 资金+120, 外环+2打卡棋子, Aura金币-1 (功能负中介)`);
+      } else if (cardId === "card_2") {
+        if (player.budget < 50) return;
+        player.budget -= 50;
+        player.pieces.inner += 2;
+        player.aura += 1;
+        gameState.logs.unshift(`${player.name} 打出《${card.name}》: 资金-50, 2颗棋子直接升级到最内环, Aura金币+1`);
+      } else if (cardId === "card_3") {
+        if (player.budget < 30) return;
+        player.budget -= 30;
+        player.pieces.outer += 3;
+        gameState.logs.unshift(`${player.name} 打出《${card.name}》: 资金-30, 外环+3打卡棋子 (降低感知风险)`);
+      } else if (cardId === "card_4") {
+        if (player.budget < 100) return;
+        player.budget -= 100;
+        player.pieces.inner += 1;
+        player.aura += 2;
+        gameState.logs.unshift(`${player.name} 打出《${card.name}》: 资金-100, 1颗棋子推进内环, Aura金币+2 (核心服务)`);
+      } else if (cardId === "card_5") {
+        if (player.budget < 40) return;
+        player.budget -= 40;
+        if (player.pieces.outer > 0) { player.pieces.outer--; player.pieces.middle++; }
+        else { player.pieces.inner++; }
+        gameState.logs.unshift(`${player.name} 打出《${card.name}》: 资金-40, 推进棋子向中/内环 (社会价值)`);
+      } else if (cardId === "card_6") {
+        if (player.budget < 60) return;
+        player.budget -= 60;
+        player.budget += 80;
+        player.pieces.outer += 1;
+        player.aura += 1;
+        gameState.logs.unshift(`${player.name} 打出《${card.name}》: 净赚+20资金, 外环+1棋子, Aura金币+1 (响应治理术)`);
+      }
+
+      // Next Turn
+      gameState.current_turn_idx = (gameState.current_turn_idx + 1) % gameState.player_colors.length;
+      if (gameState.current_turn_idx === 0) {
+        gameState.round++;
+        if (gameState.round > gameState.max_rounds) {
+          endGame();
+          return;
+        }
+        // Round subsidy
+        gameState.player_colors.forEach(c => {
+          gameState.players[c].budget += 70;
+        });
+        gameState.logs.unshift(`季度 ${gameState.round} 开始: 所有乐团获得 +70 政府基础财政补贴`);
+      }
+
+      render();
+    }
+
+    function render() {
+      if (!gameState) return;
+
+      // Header Round
+      document.getElementById('round-tag').innerText = `第 ${gameState.round} / ${gameState.max_rounds} 季度`;
+
+      const curColor = gameState.player_colors[gameState.current_turn_idx];
+      const curPlayer = gameState.players[curColor];
+      document.getElementById('turn-indicator').innerText = `当前出牌: ${curPlayer.name}`;
+      document.getElementById('turn-indicator').style.color = COLORS[curColor].hex;
+
+      // Players Status
+      const statusEl = document.getElementById('players-status');
+      statusEl.innerHTML = gameState.player_colors.map(c => {
+        const p = gameState.players[c];
+        const isActive = c === curColor;
+        return `
+          <div class="p-card ${isActive ? 'active' : ''}" style="border-top: 3px solid ${COLORS[c].hex}">
+            <div class="p-name" style="color:${COLORS[c].hex}">${p.name}</div>
+            <div class="p-stats">
+              <span>💰<strong>${p.budget}</strong></span>
+              <span>🪙<strong>${p.aura}</strong></span>
+              <span>🔵<strong>${p.pieces.inner}</strong></span>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      // SVG Pieces
+      const group = document.getElementById('pieces-group');
+      group.innerHTML = '';
+      
+      gameState.player_colors.forEach(c => {
+        const p = gameState.players[c];
+        const hex = COLORS[c].hex;
+
+        // Outer (r=170)
+        for (let i = 0; i < p.pieces.outer; i++) {
+          const angle = (i * 35 + gameState.player_colors.indexOf(c) * 90) * Math.PI / 180;
+          const cx = 200 + 170 * Math.cos(angle);
+          const cy = 200 + 170 * Math.sin(angle);
+          group.innerHTML += `<circle cx="${cx}" cy="${cy}" r="7" fill="${hex}" stroke="#fff" stroke-width="1.5"/>`;
+        }
+
+        // Middle (r=115)
+        for (let i = 0; i < p.pieces.middle; i++) {
+          const angle = (i * 45 + gameState.player_colors.indexOf(c) * 90 + 20) * Math.PI / 180;
+          const cx = 200 + 115 * Math.cos(angle);
+          const cy = 200 + 115 * Math.sin(angle);
+          group.innerHTML += `<circle cx="${cx}" cy="${cy}" r="8" fill="${hex}" stroke="#fff" stroke-width="1.5"/>`;
+        }
+
+        // Inner (r=60)
+        for (let i = 0; i < p.pieces.inner; i++) {
+          const angle = (i * 50 + gameState.player_colors.indexOf(c) * 90 + 10) * Math.PI / 180;
+          const cx = 200 + 60 * Math.cos(angle);
+          const cy = 200 + 60 * Math.sin(angle);
+          group.innerHTML += `<circle cx="${cx}" cy="${cy}" r="9" fill="${hex}" stroke="#ffd700" stroke-width="2"/>`;
+        }
+      });
+
+      // Logs
+      document.getElementById('log-box').innerHTML = gameState.logs.map(l => `<div class="log-entry">${l}</div>`).join('');
+
+      // Cards
+      const cardsGrid = document.getElementById('cards-grid');
+      cardsGrid.innerHTML = cardsData.map(card => {
+        let disabled = false;
+        if (card.id === "card_2" && curPlayer.budget < 50) disabled = true;
+        if (card.id === "card_3" && curPlayer.budget < 30) disabled = true;
+        if (card.id === "card_4" && curPlayer.budget < 100) disabled = true;
+        if (card.id === "card_5" && curPlayer.budget < 40) disabled = true;
+        if (card.id === "card_6" && curPlayer.budget < 60) disabled = true;
+
+        return `
+          <div class="card-item ${disabled ? 'disabled' : ''}" onclick="playCard('${card.id}')">
+            <div>
+              <div class="card-head">${card.name}</div>
+              <div class="card-cost">消耗: ${card.cost}</div>
+            </div>
+            <div class="card-effect">${card.effect}</div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function endGame() {
+      let maxScore = -1;
+      let winner = "";
+      let reportHtml = "<ul style='text-align:left; padding-left:20px; line-height:1.8;'>";
+
+      gameState.player_colors.forEach(c => {
+        const p = gameState.players[c];
+        const score = p.budget + (p.aura * 15) + (p.pieces.inner * 25);
+        reportHtml += `<li><strong style="color:${COLORS[c].hex}">${p.name}</strong>: 得分 ${score}分 (资金:${p.budget}, 光环金币:${p.aura}, 独听乐迷:${p.pieces.inner})</li>`;
+        if (score > maxScore) {
+          maxScore = score;
+          winner = p.name;
+        }
+      });
+
+      reportHtml += `</ul><div style="margin-top:16px; font-weight:bold; font-size:16px; color:#d4af37;">🏆 胜者: ${winner}！</div>`;
+
+      document.getElementById('modal-title').innerText = "🏆 8 季度运营博弈终局结算";
+      document.getElementById('modal-content').innerHTML = reportHtml;
+      document.getElementById('modal').style.display = 'flex';
+    }
+  </script>
+</body>
+</html>
